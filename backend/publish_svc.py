@@ -159,6 +159,11 @@ def promote_shadow(shadow_id: int, authorization: str | None = Header(default=No
     try:
         with connect() as conn:
             sh = conn.execute("SELECT * FROM publish_shadows WHERE id=?", (shadow_id,)).fetchone()
+            if not sh:
+                raise HTTPException(404, "影子不存在")
+            if sh["status"] != "open":
+                # 锁内二次校验：争用败方在此被挡下，禁止重复升正
+                raise HTTPException(409, "影子不可升正")
             _load_refs(conn, sh["screen_id"], sh["playlist_id"], sh["window_id"])
             prev = conn.execute(
                 "SELECT version FROM publications WHERE screen_id=? AND official=1",
@@ -182,11 +187,15 @@ def promote_shadow(shadow_id: int, authorization: str | None = Header(default=No
                 ),
             )
             pid = cur.lastrowid
-            # BUGFIX-08 埋雷：升正漏标记影子 promoted，影子仍 open
-            # conn.execute(
-            #     "UPDATE publish_shadows SET status='promoted' WHERE id=?",
-            #     (shadow_id,),
-            # )
+            # BUGFIX-08 修复（甲口径）：正式写入与影子 promoted 标记同票同事务，
+            # 跨表账实——任一笔失败整票回滚，杜绝升正后影子仍 open 的双影并存。
+            mark = conn.execute(
+                "UPDATE publish_shadows SET status='promoted' WHERE id=? AND status='open'",
+                (shadow_id,),
+            )
+            if mark.rowcount != 1:
+                # 标记未命中说明已被他路升正，回滚整票，败方不得双成
+                raise HTTPException(409, "影子升正互斥：已被他路升正")
             conn.commit()
         write_history("publication", pid, "promote_shadow", f"升正影子 {shadow_id}", user["username"])
         write_audit(user["username"], "publish.promote", {"shadow_id": shadow_id, "id": pid})

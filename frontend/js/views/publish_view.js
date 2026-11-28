@@ -36,11 +36,14 @@ window.SB_VIEWS["publish-view"] = {
     </div>
     <div class="panel">
       <h3>影子草案</h3>
+      <p class="lead">升正同票事务：正式落库即标记 promoted，open 影子不会与正式行并存。</p>
       <table>
         <thead><tr><th>ID</th><th>屏幕</th><th>状态</th><th>摘要</th></tr></thead>
         <tbody>
           <tr v-for="s in shadows" :key="s.id">
-            <td>{{ s.id }}</td><td>{{ s.screen_code }}</td><td>{{ s.status }}</td><td>{{ s.summary }}</td>
+            <td>{{ s.id }}</td><td>{{ s.screen_code }}</td>
+            <td><span class="badge" :class="shadowBadge(s.status)">{{ shadowLabel(s.status) }}</span></td>
+            <td>{{ s.summary }}</td>
           </tr>
         </tbody>
       </table>
@@ -54,6 +57,15 @@ window.SB_VIEWS["publish-view"] = {
   },
   async mounted() { await this.reload(); },
   methods: {
+    shadowLabel(status) {
+      return { open: "待升正", promoted: "已升正", discarded: "已废弃" }[status] || status;
+    },
+    shadowBadge(status) {
+      // promoted 为终态绿；open 待升正橙；discarded 红
+      if (status === "promoted") return "";
+      if (status === "open") return "warn";
+      return "bad";
+    },
     async reload() {
       this.official = (await SB.api("/api/publish/official")).items;
       this.shadows = (await SB.api("/api/publish/shadows")).items;

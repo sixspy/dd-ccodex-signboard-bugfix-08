@@ -22,6 +22,9 @@ def dashboard(authorization: str | None = Header(default=None)):
         shadows = conn.execute(
             "SELECT COUNT(*) c FROM publish_shadows WHERE status='open'"
         ).fetchone()["c"]
+        promoted = conn.execute(
+            "SELECT COUNT(*) c FROM publish_shadows WHERE status='promoted'"
+        ).fetchone()["c"]
         panics = conn.execute("SELECT COUNT(*) c FROM panic_events").fetchone()["c"]
         overrides = conn.execute(
             "SELECT COUNT(*) c FROM overrides WHERE official=1 AND active=1"
@@ -36,6 +39,7 @@ def dashboard(authorization: str | None = Header(default=None)):
         "ready_assets": assets,
         "official_publications": pubs,
         "open_shadows": shadows,
+        "promoted_shadows": promoted,
         "panic_events": panics,
         "active_overrides": overrides,
     }

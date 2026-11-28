@@ -51,19 +51,9 @@ def evaluate_screen(body: dict, authorization: str | None = Header(default=None)
             "SELECT * FROM publications WHERE screen_id=? AND official=1 AND status='published'",
             (screen_id,),
         ).fetchone()
-        # BUGFIX-08 埋雷：双影并存时把 open 影子也当可生效
-        open_sh = conn.execute(
-            "SELECT * FROM publish_shadows WHERE screen_id=? AND status='open' ORDER BY id DESC LIMIT 1",
-            (screen_id,),
-        ).fetchone()
-        if open_sh and pub:
-            return {
-                "source": "dual_shadow",
-                "play": {"kind": "playlist", "items": []},
-                "shadow_id": open_sh["id"],
-                "now_hm": now_hm,
-                "reason": "双影假绿",
-            }
+        # BUGFIX-08 修复（甲口径）：求值只认正式发布。
+        # 影子草案（open）与已升正影子（promoted）都不是生效来源，
+        # 禁止双影并存时把 open 影子当成可生效的 dual_shadow 假绿。
         if not pub:
             return {"source": "empty", "play": None, "now_hm": now_hm, "reason": "无正式发布"}
         window = conn.execute(

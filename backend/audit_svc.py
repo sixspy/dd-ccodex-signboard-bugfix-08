@@ -10,6 +10,10 @@ from db import connect, rows_to_list
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 
+# BUGFIX-08：影子升正争用落败的留痕动作。败方只许写这条审计痕，
+# 不得落正式区、不得改影子状态（抢败只留痕）。
+PROMOTE_DENIED_ACTION = "publish.promote.denied"
+
 
 def write_audit(actor: str, action: str, payload: dict) -> None:
     with connect() as conn:
